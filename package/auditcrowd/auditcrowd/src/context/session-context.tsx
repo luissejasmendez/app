@@ -12,6 +12,7 @@ import type { Subscription } from "rxjs";
 import type { Org, WhoAmI } from "@zerobias-com/dana-sdk";
 import type { ZerobiasClientApi } from "@zerobias-com/zerobias-client";
 import { getZerobiasAppService } from "@/lib/zerobias-app-service";
+import { localDevKeyProblem } from "@/lib/local-dev";
 
 type SessionState = {
   /** True once the client has initialized and the first whoAmI has resolved. */
@@ -20,6 +21,8 @@ type SessionState = {
   org: Org | undefined;
   /** Direct SDK access for feature pages. Undefined until ready. */
   api: ZerobiasClientApi | undefined;
+  /** Local dev only: why the API key cannot be used (AuthGate shows it). */
+  devError: string | null;
   selectOrg: (org: Org) => Promise<void>;
   logout: () => void;
 };
@@ -38,15 +41,21 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [user, setUser] = useState<WhoAmI | undefined>(undefined);
   const [org, setOrg] = useState<Org | undefined>(undefined);
+  const [devError, setDevError] = useState<string | null>(null);
   const [api, setApi] = useState<ZerobiasClientApi | undefined>(undefined);
 
   useEffect(() => {
     let mounted = true;
     const subs: Subscription[] = [];
 
-    getZerobiasAppService()
+    localDevKeyProblem()
+      .then((problem) => {
+        if (!problem) return getZerobiasAppService();
+        if (mounted) setDevError(problem);
+        return null;
+      })
       .then((service) => {
-        if (!mounted) return;
+        if (!mounted || !service) return;
         setApi(service.api);
 
         subs.push(service.app.getWhoAmI().subscribe((u) => mounted && setUser(u)));
@@ -73,6 +82,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       user,
       org,
       api,
+      devError,
       selectOrg: async (next: Org) => {
         const service = await getZerobiasAppService();
         await service.app.selectOrg(next);
@@ -81,7 +91,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         void getZerobiasAppService().then((service) => service.app.onLogout());
       },
     }),
-    [ready, user, org, api],
+    [ready, user, org, api, devError],
   );
 
   return (

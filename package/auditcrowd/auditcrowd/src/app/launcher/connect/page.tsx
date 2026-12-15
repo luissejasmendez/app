@@ -17,7 +17,7 @@ import Link from "next/link";
 import { Loader2, MonitorCheck, ShieldAlert } from "lucide-react";
 import AppToolbar from "@/components/ui/appToolbar";
 import { useSession } from "@/context/session-context";
-import { backendHeaders } from "@/lib/backend";
+import { backendHeaders, ensureBackendSession } from "@/lib/backend";
 import {
   callbackUrl, handoffError, LAUNCHER_CONNECT_URL, readConnectParams, type ConnectParams,
 } from "@/lib/launcher";
@@ -43,6 +43,11 @@ export default function LauncherConnectPage() {
     setPhase("working");
     setError(null);
     try {
+      if (!(await ensureBackendSession())) {
+        setPhase("ready");
+        setError("ZeroBias gave no session to this page. Reload it, or sign out and sign in again.");
+        return;
+      }
       const r = await fetch(`${BACKEND}/launcher/handoff`, {
         method: "POST",
         headers: { ...backendHeaders(), "dana-org-id": String(org.id), "Content-Type": "application/json" },
@@ -64,7 +69,8 @@ export default function LauncherConnectPage() {
     }
   }
 
-  const email = (user as { emails?: string[] } | undefined)?.emails?.[0];
+  // The client answers Email objects, not strings.
+  const email = user?.emails?.[0] != null ? String(user.emails[0]) : undefined;
 
   return (
     <div className="ac-shell">

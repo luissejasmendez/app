@@ -15,7 +15,7 @@ import { useSession } from "@/context/session-context";
  * No custom login form — the platform owns login.
  */
 export function AuthGate({ children }: { children: ReactNode }) {
-  const { user } = useSession();
+  const { user, devError } = useSession();
   const [slow, setSlow] = useState(false);
 
   useEffect(() => {
@@ -24,6 +24,14 @@ export function AuthGate({ children }: { children: ReactNode }) {
   }, []);
 
   if (user) return <>{children}</>;
+
+  if (devError) {
+    return (
+      <div className="gate">
+        <div className="gate-card" role="alert"><p>{devError}</p></div>
+      </div>
+    );
+  }
 
   return (
     <div className="gate">

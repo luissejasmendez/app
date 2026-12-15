@@ -15,6 +15,33 @@
  */
 const DANA_SESSION_ID_KEY = "dana-session-id";
 
+/** The session id in ZeroBias's `GET /dana/me/session` answer: a JSON string, or the bare id. */
+export function readSessionId(text: string): string | null {
+  let id: unknown = text.trim();
+  try {
+    id = JSON.parse(text);
+  } catch {
+    // Not JSON: the bare id.
+  }
+  return typeof id === "string" && /^[^\s<>{}"]{8,4096}$/.test(id) ? id : null;
+}
+
+/**
+ * Makes sure the session id is stored before a call that cannot do without it. The client stores
+ * it on start, but not in every version; this is the same request it makes, with the host's cookie.
+ */
+export async function ensureBackendSession(): Promise<boolean> {
+  if (backendHeaders().Authorization) return true;
+  try {
+    const r = await fetch("/api/dana/me/session", { credentials: "same-origin" });
+    const id = r.ok ? readSessionId(await r.text()) : null;
+    if (id) window.sessionStorage.setItem(DANA_SESSION_ID_KEY, id);
+  } catch {
+    // Offline or storage blocked: reported below as "no session".
+  }
+  return Boolean(backendHeaders().Authorization);
+}
+
 export function backendHeaders(): Record<string, string> {
   const key = process.env.NEXT_PUBLIC_API_KEY;
   if (key) return { Authorization: `APIKey ${key}` };

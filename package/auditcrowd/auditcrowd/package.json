@@ -4,7 +4,7 @@
   "private": true,
   "description": "AuditCrowd — verifiable audit marketplace app on the ZeroBias platform (v2 client).",
   "scripts": {
-    "dev": "next dev --webpack",
+    "dev": "next dev --webpack --port 3001",
     "build": "next build --webpack",
     "preview": "npx serve dist",
     "lint": "eslint .",
