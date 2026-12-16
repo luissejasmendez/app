@@ -7,7 +7,7 @@ On QA it is served at `https://auditcrowd.qa.zerobias.com/auditcrowd`, after Aud
 
 | Route | Session | What it does |
 |---|---|---|
-| `/download` | **None** (`PUBLIC_ROUTES` in `src/lib/launcher.ts`) | Reads the launcher manifest and offers the latest build: AuditCrowd Setup (launcher + WAIDE's node) when the release has it, else the launcher installer. Falls back to the releases page. |
+| `/download` | **None** (`PUBLIC_ROUTES` in `src/lib/launcher.ts`) | Reads the launcher manifest and offers the latest build: AuditCrowd Setup (launcher + WAIDE's node) when the release has it **and the launcher is signed**, else the launcher installer. Below, every version to download. Falls back to the releases page. |
 | `/` | ZeroBias | The home page carries a launcher card: **Open the launcher** (`auditcrowd://connect`) and **Download**. |
 | `/launcher/connect` | ZeroBias | The browser half of the launcher's sign-in (below). Opened without the launcher's parameters, it offers to open the launcher. |
 
@@ -20,6 +20,14 @@ public page never starts the ZeroBias client, so a visitor without a session is 
 `Access-Control-Allow-Origin: *`, cached 5 minutes) when the page opens. Publishing a launcher
 release changes what is offered **without deploying this app**. Only https downloads are accepted.
 `NEXT_PUBLIC_LAUNCHER_MANIFEST_URL` points it elsewhere.
+
+Setup refuses an unsigned launcher ("launcher.json names no signing certificate"), so for an unsigned
+release the page offers the launcher's own installer instead.
+
+**All versions** come from the same repo's GitHub releases (`api.github.com`, 60 reads an hour per
+address): tags `vX.Y.Z` from `OLDEST_LISTED` (0.4.0) on that hold the installer. The list is hidden
+when GitHub does not answer. The latest is the one `launcher.json` names, so publishing needs both
+the release and a push of `launcher.json`.
 
 ## Signing the launcher in (PKCE handoff)
 

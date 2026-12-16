@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  callbackUrl, formatSize, handoffError, isPublicRoute, readConnectParams, readManifest, readSetup,
+  callbackUrl, formatSize, handoffError, isPublicRoute, readConnectParams, readManifest, readSetup, readVersions,
 } from "./launcher";
 
 const C = "a".repeat(43);
@@ -52,11 +52,36 @@ describe("readManifest", () => {
     expect(readManifest(null)).toBeNull();
   });
 
+  it("offers Setup only for a signed launcher, the only kind it installs", () => {
+    const setup = { file: "AuditCrowd-Setup.exe", url: "https://github.com/x/s.exe", size: 5, sha256: SHA };
+    expect(readManifest({ ...m, setup, signed: false, thumbprint: null })?.setup).toBeNull();
+    expect(readManifest({ ...m, setup, signed: "self-signed", thumbprint: "A".repeat(40) })?.setup).toEqual(setup);
+  });
+
   it("keeps Setup only when it is complete", () => {
     const setup = { file: "AuditCrowd-Setup.exe", url: "https://github.com/x/s.exe", size: 5, sha256: SHA };
-    expect(readManifest({ ...m, setup })?.setup).toEqual(setup);
     expect(readSetup({ ...setup, sha256: "nope" })).toBeNull();
-    expect(readManifest({ ...m, setup: { ...setup, url: "http://x" } })?.setup).toBeNull();
+    expect(readManifest({ ...m, thumbprint: "A".repeat(40), setup: { ...setup, url: "http://x" } })?.setup).toBeNull();
+  });
+});
+
+describe("readVersions", () => {
+  const release = (v: string, over = {}) => ({
+    tag_name: `v${v}`, draft: false, prerelease: false, published_at: "2026-12-16T13:18:40Z",
+    assets: [{ name: `AuditCrowd-Launcher-Setup-${v}.exe`, size: 100, digest: `sha256:${SHA}`, browser_download_url: "https://evil.example/x.exe" }],
+    ...over,
+  });
+
+  it("lists launcher releases, newest first, from this repo only", () => {
+    const got = readVersions([release("0.4.0"), release("0.10.0"), release("0.5.0"), { ...release("1.0.3"), tag_name: "crossroads-v1.0.3" }]);
+    expect(got.map((v) => v.version)).toEqual(["0.10.0", "0.5.0", "0.4.0"]);
+    expect(got[2].url).toBe("https://github.com/auditcrowd/-Launcher-files/releases/download/v0.4.0/AuditCrowd-Launcher-Setup-0.4.0.exe");
+    expect(got[2].sha256).toBe(SHA);
+  });
+
+  it("skips drafts, the first trials, and a release without its installer", () => {
+    expect(readVersions([release("0.5.0", { draft: true }), release("0.3.0"), release("0.6.0", { assets: [] })])).toEqual([]);
+    expect(readVersions({ message: "API rate limit exceeded" })).toEqual([]);
   });
 });
 

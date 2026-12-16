@@ -5,15 +5,17 @@
 // The login's "Download the AuditCrowd Launcher" link opens it. See docs/launcher.md.
 
 import Link from "next/link";
-import { Download, HardDrive, LogIn, MonitorCheck, ShieldCheck } from "lucide-react";
+import { Download, HardDrive, History, LogIn, MonitorCheck, ShieldCheck } from "lucide-react";
 import { formatSize, RELEASES_URL } from "@/lib/launcher";
 import { useLauncherManifest } from "@/lib/useLauncherManifest";
+import { useLauncherVersions } from "@/lib/useLauncherVersions";
 
 const muted = { color: "var(--muted, #8b9bbb)", fontSize: 13.5, lineHeight: 1.55 } as const;
 const mono = { fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: 11.5, wordBreak: "break-all" } as const;
 
 export default function DownloadPage() {
   const { manifest: m, state } = useLauncherManifest();
+  const versions = useLauncherVersions();
   const setup = m?.setup ?? null;
   const signedNote = !m ? null
     : m.signed === "ca" ? `Signed by ${m.signer ?? "AuditCrowd"}.`
@@ -118,6 +120,39 @@ export default function DownloadPage() {
             <p style={muted}>Already signed in here? Open AuditCrowd and press <b>Open the launcher</b>.</p>
             <Link href="/" className="btn btn-ghost"><LogIn size={16} /> Sign in to AuditCrowd</Link>
           </div>
+
+          {versions.length > 0 && (
+            <div className="card glass col-12">
+              <div className="c-head">
+                <span className="c-ic"><History /></span>
+                <div>
+                  <div className="c-title">All launcher versions</div>
+                  <div className="c-sub">Installing one replaces the version you have</div>
+                </div>
+              </div>
+              <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
+                {versions.map((v) => (
+                  <li key={v.version} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12, padding: "14px 0", borderTop: "1px solid var(--line, rgba(255,255,255,.1))" }}>
+                    <div style={{ flex: "1 1 300px", minWidth: 0 }}>
+                      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
+                        <b>AuditCrowd Launcher {v.version}</b>
+                        {v.version === m?.version && <span className="pill">Latest</span>}
+                        {v.prerelease && <span className="pill">Preview</span>}
+                      </div>
+                      <div style={muted}>
+                        {v.published && `${new Date(v.published).toLocaleDateString()} · `}{formatSize(v.size)} ·{" "}
+                        <a href={v.page} target="_blank" rel="noopener noreferrer" style={{ color: "var(--cyan, #22E0FF)" }}>Release notes</a>
+                      </div>
+                      {v.sha256 && <div style={{ ...muted, ...mono }}>SHA-256 {v.sha256}</div>}
+                    </div>
+                    <a className="btn btn-ghost" href={v.url} download aria-label={`Download AuditCrowd Launcher ${v.version}`}>
+                      <Download size={16} /> Download
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </section>
       </main>
     </div>

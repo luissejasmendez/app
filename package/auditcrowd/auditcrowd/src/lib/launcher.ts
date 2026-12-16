@@ -15,7 +15,13 @@ export const MANIFEST_URL =
   "https://raw.githubusercontent.com/auditcrowd/-Launcher-files/main/launcher.json";
 
 /** Where the releases are listed, for when the manifest cannot be read. */
-export const RELEASES_URL = "https://github.com/auditcrowd/-Launcher-files/releases/latest";
+export const RELEASES_URL = "https://github.com/auditcrowd/-Launcher-files/releases";
+
+/** GitHub's list of those releases (public, CORS open): the versions /download lists. */
+export const RELEASES_API_URL = "https://api.github.com/repos/auditcrowd/-Launcher-files/releases?per_page=100";
+
+/** The oldest version /download lists; earlier ones were trials and stay on the releases page. */
+export const OLDEST_LISTED = "0.4.0";
 
 /** Opens the installed launcher, which then signs in through this app (/launcher/connect). */
 export const LAUNCHER_CONNECT_URL = "auditcrowd://connect";
@@ -53,6 +59,7 @@ export interface Manifest {
 
 const HTTPS = /^https:\/\//;
 const SHA256 = /^[0-9a-f]{64}$/i;
+const THUMBPRINT = /^[0-9a-f]{40}$/i;
 
 /** The manifest when it names an https download; null for anything else. */
 export function readManifest(body: unknown): Manifest | null {
@@ -61,7 +68,10 @@ export function readManifest(body: unknown): Manifest | null {
   if (typeof m.version !== "string" || !m.version) return null;
   if (typeof m.file !== "string" || typeof m.url !== "string" || !HTTPS.test(m.url)) return null;
   if (typeof m.size !== "number" || m.size <= 0) return null;
-  return { ...(m as unknown as Manifest), setup: readSetup(m.setup) };
+  // Setup downloads this launcher and refuses to run an unsigned one, so it is offered only when
+  // the manifest names the certificate that signed it. Otherwise: the launcher's own installer.
+  const signed = typeof m.thumbprint === "string" && THUMBPRINT.test(m.thumbprint);
+  return { ...(m as unknown as Manifest), setup: signed ? readSetup(m.setup) : null };
 }
 
 /** AuditCrowd Setup, when the manifest describes it completely. */
@@ -72,6 +82,55 @@ export function readSetup(x: unknown): Setup | null {
     typeof s.size === "number" && s.size > 0 && typeof s.sha256 === "string" && SHA256.test(s.sha256)
     ? (s as unknown as Setup)
     : null;
+}
+
+/** One published launcher in the version list. */
+export interface LauncherVersion {
+  version: string;
+  file: string;
+  url: string;
+  size: number;
+  sha256: string | null;
+  published: string | null;
+  /** The release's page: notes, checksums and signature. */
+  page: string;
+  prerelease: boolean;
+}
+
+/** Compares x.y.z versions: negative when a is older. */
+export function compareVersions(a: string, b: string): number {
+  const x = a.split(".").map(Number);
+  const y = b.split(".").map(Number);
+  return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
+}
+
+/**
+ * The launcher versions in GitHub's release list, newest first. The same repo also releases games,
+ * which are skipped (only a vX.Y.Z tag is a launcher), and so is a release without its installer.
+ */
+export function readVersions(body: unknown): LauncherVersion[] {
+  if (!Array.isArray(body)) return [];
+  const out: LauncherVersion[] = [];
+  for (const r of body as Record<string, unknown>[]) {
+    const version = typeof r?.tag_name === "string" ? /^v(\d+\.\d+\.\d+)$/.exec(r.tag_name)?.[1] : undefined;
+    if (!version || r.draft || compareVersions(version, OLDEST_LISTED) < 0) continue;
+    const file = `AuditCrowd-Launcher-Setup-${version}.exe`;
+    const a = (Array.isArray(r.assets) ? (r.assets as Record<string, unknown>[]) : []).find((x) => x?.name === file);
+    if (!a || typeof a.size !== "number" || a.size <= 0) continue;
+    const sha = typeof a.digest === "string" ? a.digest.replace(/^sha256:/, "") : "";
+    out.push({
+      version,
+      file,
+      // Built here, not taken from the answer: always this repo's own release.
+      url: `${RELEASES_URL}/download/v${version}/${file}`,
+      size: a.size,
+      sha256: SHA256.test(sha) ? sha : null,
+      published: typeof r.published_at === "string" ? r.published_at : null,
+      page: `${RELEASES_URL}/tag/v${version}`,
+      prerelease: r.prerelease === true,
+    });
+  }
+  return out.sort((p, q) => compareVersions(q.version, p.version));
 }
 
 export function formatSize(bytes: number): string {
