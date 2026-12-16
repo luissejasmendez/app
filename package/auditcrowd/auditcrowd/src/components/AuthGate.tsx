@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useSession } from "@/context/session-context";
+import { env } from "@/lib/env";
+import { saveLocalDevSession } from "@/lib/local-dev";
 
 /**
  * Blocks the app until we have an authenticated user.
@@ -28,7 +30,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   if (devError) {
     return (
       <div className="gate">
-        <div className="gate-card" role="alert"><p>{devError}</p></div>
+        <LocalDevSignIn problem={devError} />
       </div>
     );
   }
@@ -39,12 +41,41 @@ export function AuthGate({ children }: { children: ReactNode }) {
         <div className="spinner" aria-hidden />
         <p>Connecting to ZeroBias…</p>
         {slow && (
-          <p className="gate-hint">
+          <p style={{ opacity: 0.8 }}>
             Still connecting. If this persists you may not have a valid session
             (prod) or API key (local dev). Check <code>.env.development</code>.
           </p>
         )}
       </div>
     </div>
+  );
+}
+
+/** Localhost only: the platform's sign-in cannot finish here, so the developer pastes their own
+ *  session id. It stays in this browser and is sent only to ZeroBias and the local backend. */
+function LocalDevSignIn({ problem }: { problem: string }) {
+  const [id, setId] = useState("");
+  const [bad, setBad] = useState(false);
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    if (saveLocalDevSession(id)) window.location.reload();
+    else setBad(true);
+  }
+
+  return (
+    <form className="card glass" onSubmit={submit} style={{ maxWidth: 480, textAlign: "left", color: "var(--text, #eaf0fb)", fontSize: 14, lineHeight: 1.55, display: "grid", gap: 10 }}>
+      <p role="alert">{problem}</p>
+      <p style={{ opacity: 0.8 }}>
+        Sign in at <a href={env.devApiOrigin} target="_blank" rel="noreferrer">{env.devApiOrigin.replace("https://", "")}</a>, copy{" "}
+        <code>dana-session-id</code> from its session storage and paste it here. Or set <code>NEXT_PUBLIC_API_KEY</code> in{" "}
+        <code>.env.development</code>. <code>/download</code> needs neither.
+      </p>
+      <input type="password" value={id} onChange={(e) => { setId(e.target.value); setBad(false); }} aria-label="dana-session-id"
+        placeholder="dana-session-id" autoComplete="off" autoFocus
+        style={{ width: "100%", padding: "10px 12px", borderRadius: 10, border: "1px solid rgba(255,255,255,.2)", background: "rgba(0,0,0,.3)", color: "inherit" }} />
+      {bad && <p role="alert" style={{ color: "#fca5a5" }}>That does not look like a session id.</p>}
+      <button className="btn btn-neon" type="submit">Continue</button>
+    </form>
   );
 }

@@ -6,6 +6,7 @@ import {
   ZbEnvironment,
 } from "@zerobias-com/zerobias-client";
 import { env } from "./env";
+import { localDevAuthorization } from "./local-dev";
 
 /**
  * Builds and initializes the ZeroBias v2 client, exactly once, in the browser.
@@ -37,12 +38,11 @@ export class ZerobiasAppService {
 
   private async init(): Promise<void> {
     // The one place a custom request interceptor is wired in. In local dev only,
-    // it attaches an API key so requests authenticate without a platform cookie.
+    // it attaches a session or API key so requests authenticate without a platform cookie.
     // In uat/qa/prod this is a no-op: the browser sends the platform session cookie.
     await this.app.init((req) => {
-      if (env.isLocalDev && env.apiKey) {
-        req.headers["Authorization"] = `APIKey ${env.apiKey}`;
-      }
+      const dev = localDevAuthorization();
+      if (dev) req.headers["Authorization"] = dev;
       return req;
     });
     // If there is no valid session (and we're not in local dev), init() has

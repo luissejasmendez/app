@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readSessionId } from "./backend";
+import { readSessionId } from "./session-id";
 
 describe("readSessionId", () => {
   it("reads a JSON string or a bare id", () => {

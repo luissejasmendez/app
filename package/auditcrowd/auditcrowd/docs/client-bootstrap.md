@@ -40,14 +40,13 @@ host from `location.host` at runtime. See
 ## The request interceptor
 
 `init()` takes an optional axios request interceptor. The only thing we use it
-for is attaching the local-dev API key; in prod it's a no-op (the cookie carries
+for is attaching the local-dev session or API key; in prod it's a no-op (the cookie carries
 auth):
 
 ```ts
 await app.init((req) => {
-  if (env.isLocalDev && env.apiKey) {
-    req.headers["Authorization"] = `APIKey ${env.apiKey}`;
-  }
+  const dev = localDevAuthorization(); // null when deployed
+  if (dev) req.headers["Authorization"] = dev;
   return req;
 });
 ```

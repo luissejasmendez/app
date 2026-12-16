@@ -12,7 +12,7 @@ import type { Subscription } from "rxjs";
 import type { Org, WhoAmI } from "@zerobias-com/dana-sdk";
 import type { ZerobiasClientApi } from "@zerobias-com/zerobias-client";
 import { getZerobiasAppService } from "@/lib/zerobias-app-service";
-import { localDevKeyProblem } from "@/lib/local-dev";
+import { localDevProblem } from "@/lib/local-dev";
 
 type SessionState = {
   /** True once the client has initialized and the first whoAmI has resolved. */
@@ -21,7 +21,7 @@ type SessionState = {
   org: Org | undefined;
   /** Direct SDK access for feature pages. Undefined until ready. */
   api: ZerobiasClientApi | undefined;
-  /** Local dev only: why the API key cannot be used (AuthGate shows it). */
+  /** Local dev only: why this page cannot sign in (AuthGate shows it). */
   devError: string | null;
   selectOrg: (org: Org) => Promise<void>;
   logout: () => void;
@@ -48,7 +48,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     let mounted = true;
     const subs: Subscription[] = [];
 
-    localDevKeyProblem()
+    localDevProblem()
       .then((problem) => {
         if (!problem) return getZerobiasAppService();
         if (mounted) setDevError(problem);

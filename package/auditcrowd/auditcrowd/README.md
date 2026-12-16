@@ -19,13 +19,15 @@ contributors: read [AGENTS.md](./AGENTS.md) first.
 Needs Node 22+ and a ZeroBias API key of the environment you test (user menu → Create New API Key).
 
 1. `npm ci`, with that key in `ZB_TOKEN` (it reads the private packages from `pkg.zerobias.org`).
-2. Copy `.env.example` to `.env.development` and put the key in `NEXT_PUBLIC_API_KEY`.
-   `/download` works without a key.
+2. Copy `.env.example` to `.env.development`.
 3. `npm run dev`, then open `http://localhost:3001/download`. In development there is no
    `/auditcrowd` prefix.
 
-On localhost the app uses that key instead of a ZeroBias session, because a browser on localhost
-cannot hold ZeroBias's cookie. To sign a launcher in, also run:
+A browser on localhost cannot hold ZeroBias's cookie, so every page but `/download` asks for your
+own session id: sign in at the platform (`https://qa.zerobias.com`), copy `dana-session-id` from its
+session storage and paste it. It is kept in localStorage, so the tab the launcher opens has it too,
+and it is the same credential the deployed app uses. An API key in `NEXT_PUBLIC_API_KEY` also works.
+To sign a launcher in, also run:
 
 - the AuditCrowd API on port 8000, with `ZB_API_BASE` set to the same environment
   (`https://api.qa.zerobias.com` for QA);

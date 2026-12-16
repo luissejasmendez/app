@@ -11,4 +11,6 @@ export const env = {
   localPortalOrigin: process.env.NEXT_PUBLIC_LOCAL_PORTAL_ORIGIN ?? "",
   /** Local-dev-only API key, injected as `Authorization: APIKey <key>`. Never set in prod. */
   apiKey: process.env.NEXT_PUBLIC_API_KEY,
+  /** Local dev only: the platform `/api` is proxied to (next.config.ts). */
+  devApiOrigin: process.env.NEXT_PUBLIC_DEV_API_ORIGIN ?? "https://app.zerobias.com",
 } as const;
